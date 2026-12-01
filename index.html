@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نوبت‌دهی کلینیک زیبایی</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f7f5f1;--card:#fff;--ink:#16233a;--mute:#6b7487;--gold:#b08d57;--line:#e5e0d6;--ok:#2f7d5b;--bad:#b3392f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Vazirmatn,Tahoma,sans-serif;line-height:1.7}
+header{background:var(--ink);color:#fff;padding:28px 20px;text-align:center}
+header h1{margin:0;font-size:22px;font-weight:700}
+header p{margin:4px 0 0;color:#cdb98f;font-size:14px}
+main{max-width:640px;margin:0 auto;padding:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+h2{font-size:16px;margin:0 0 12px;color:var(--ink)}
+h2 span{color:var(--gold)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip.del{border-color:var(--bad);color:var(--bad)}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+input,select,textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;background:#fff;color:var(--ink)}
+.btn{width:100%;margin-top:14px;background:var(--gold);color:#fff;border:0;border-radius:8px;padding:12px;font:inherit;font-weight:700;cursor:pointer}
+.btn:disabled{opacity:.5}
+.msg{padding:12px;border-radius:8px;margin-top:12px;font-size:14px}
+.msg.ok{background:#e6f3ec;color:var(--ok)}.msg.err{background:#f9e7e5;color:var(--bad)}
+.muted{color:var(--mute);font-size:13px}
+.slot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.tag{font-size:12px;padding:2px 8px;border-radius:20px;background:#e6f3ec;color:var(--ok)}
+.tag.b{background:#f4ecdc;color:var(--gold)}
+a{color:var(--gold)}
+</style>
+</head>
+<body>
+<header><h1>کلینیک زیبایی دکتر ...</h1><p>رزرو آنلاین نوبت بوتاکس، کربوکسی و سایر خدمات</p></header>
+<main id="app"></main>
+<script>
+// ===== تنظیمات =====
+const SERVICES=['بوتاکس','کربوکسی','فیلر','مزوتراپی','مشاوره اولیه'];
+// ===================
+const store={slots:[],bookings:[]};let logged=false,n=0;const uid=()=>'i'+(++n);
+(()=>{const t=['10:00','10:30','11:00','16:00','16:30','17:00'];for(let i=1;i<=4;i++){const d=new Date();d.setDate(d.getDate()+i);const day=d.toLocaleDateString('en-CA');t.forEach(x=>store.slots.push({id:uid(),day,time:x,booked:false}))}})();
+function from(tb){let op='select',f=[],pay=null;const m=r=>f.every(fn=>fn(r));
+const q={select(){op='select';return q},eq(c,v){f.push(r=>r[c]===v);return q},gte(c,v){f.push(r=>r[c]>=v);return q},order(){return q},
+upsert(r){op='up';pay=r;return q},delete(){op='del';return q},update(p){op='upd';pay=p;return q},
+then(a,b){return Promise.resolve(run()).then(a,b)}};
+function run(){const rows=store[tb];
+if(op==='select'){let o=rows.filter(m).sort((x,y)=>(x.day+x.time).localeCompare(y.day+y.time));if(tb==='slots')o=o.map(s=>({...s,bookings:store.bookings.filter(b=>b.slot_id===s.id)}));return{data:o,error:null}}
+if(op==='up'){pay.forEach(r=>{if(!rows.some(x=>x.day===r.day&&x.time===r.time))rows.push({id:uid(),booked:false,...r})});return{error:null}}
+if(op==='del'){store[tb]=rows.filter(r=>!m(r));return{error:null}}
+rows.filter(m).forEach(r=>Object.assign(r,pay));return{error:null}}
+return q}
+const db={from,
+rpc:async(_,a)=>{const s=store.slots.find(x=>x.id===a.p_slot&&!x.booked);if(!s)return{data:false,error:null};s.booked=true;store.bookings.push({id:uid(),slot_id:s.id,name:a.p_name,phone:a.p_phone,service:a.p_service,note:a.p_note});return{data:true,error:null}},
+auth:{getSession:async()=>({data:{session:logged?{}:null}}),signInWithPassword:async()=>{logged=true;return{error:null}},signOut:async()=>{logged=false}}};
+document.body.insertAdjacentHTML('afterbegin','<div style="background:#fff7e0;color:#7a5a00;padding:8px;text-align:center;font-size:13px">نسخه نمایشی با داده‌ی فرضی — <a href="#" onclick="location.hash=\'\';route();return false">نمای مراجعه‌کننده</a> | <a href="#admin" onclick="location.hash=\'admin\';return false">پنل مدیر (ورود با هر ایمیل و رمز)</a></div>');
+const $=s=>document.querySelector(s);
+const app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fa=d=>new Date(d+'T12:00:00').toLocaleDateString('fa-IR',{weekday:'long',day:'numeric',month:'long'});
+const today=()=>new Date().toLocaleDateString('en-CA');
+const digits=s=>s.replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+const group=rows=>rows.reduce((m,r)=>((m[r.day]=m[r.day]||[]).push(r),m),{});
+
+function route(){location.hash==='#admin'?admin():publicPage()}
+window.addEventListener('hashchange',route);
+
+// ---------- صفحه مراجعه‌کننده ----------
+async function publicPage(){
+  app.innerHTML='<p class="muted">در حال بارگذاری...</p>';
+  const {data,error}=await db.from('slots').select('id,day,time').eq('booked',false).gte('day',today()).order('day').order('time');
+  if(error){app.innerHTML='<div class="msg err">خطا در دریافت نوبت‌ها</div>';return}
+  const g=group(data||[]),days=Object.keys(g);
+  let day=days[0],slot=null;
+  const draw=(msg)=>{
+    if(!days.length){app.innerHTML='<div class="card">در حال حاضر نوبت خالی وجود ندارد. لطفاً بعداً مراجعه کنید.</div>';return}
+    app.innerHTML=`
+    <div class="card"><h2><span>۱.</span> انتخاب روز</h2><div class="row">${days.map(d=>`<button class="chip ${d===day?'on':''}" data-d="${d}">${fa(d)}</button>`).join('')}</div></div>
+    <div class="card"><h2><span>۲.</span> انتخاب ساعت</h2><div class="row">${g[day].map(s=>`<button class="chip ${slot===s.id?'on':''}" data-s="${s.id}">${esc(s.time)}</button>`).join('')}</div></div>
+    <div class="card"><h2><span>۳.</span> مشخصات</h2>
+      <label>نام و نام خانوادگی</label><input id="n">
+      <label>شماره تماس</label><input id="p" inputmode="tel" placeholder="09123456789">
+      <label>نوع خدمت</label><select id="v">${SERVICES.map(x=>`<option>${esc(x)}</option>`).join('')}</select>
+      <label>توضیحات (اختیاری)</label><textarea id="t" rows="2"></textarea>
+      <button class="btn" id="go">ثبت نوبت</button>${msg||''}</div>`;
+    app.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{day=b.dataset.d;slot=null;draw()});
+    app.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{slot=b.dataset.s;keep();draw()});
+    $('#go').onclick=submit;
+  };
+  const keep=()=>{window._f={n:$('#n').value,p:$('#p').value,t:$('#t').value}};
+  async function submit(){
+    const n=$('#n').value.trim(),p=digits($('#p').value.trim()),v=$('#v').value,t=$('#t').value.trim();
+    if(!slot)return draw('<div class="msg err">لطفاً ساعت را انتخاب کنید.</div>');
+    if(n.length<3)return draw('<div class="msg err">نام را وارد کنید.</div>');
+    if(!/^09\d{9}$/.test(p))return draw('<div class="msg err">شماره تماس معتبر نیست.</div>');
+    $('#go').disabled=true;
+    const {data:ok,error}=await db.rpc('book_slot',{p_slot:slot,p_name:n,p_phone:p,p_service:v,p_note:t});
+    if(error||!ok){slot=null;return draw('<div class="msg err">این نوبت قبلاً رزرو شده یا خطایی رخ داد. صفحه را تازه کنید.</div>')}
+    const s=g[day].find(x=>x.id===slot);
+    app.innerHTML=`<div class="card"><div class="msg ok"><b>نوبت شما ثبت شد.</b><br>${fa(day)} — ساعت ${esc(s.time)}<br>خدمت: ${esc(v)}</div><p class="muted">برای پشتیبانی با شما تماس گرفته می‌شود.</p></div>`;
+  }
+  draw();
+}
+
+// ---------- پنل مدیریت ----------
+async function admin(){
+  const {data:{session}}=await db.auth.getSession();
+  if(!session){
+    app.innerHTML=`<div class="card"><h2>ورود مدیر</h2><label>ایمیل</label><input id="e" type="email" dir="ltr"><label>رمز عبور</label><input id="w" type="password" dir="ltr"><button class="btn" id="li">ورود</button><div id="m"></div></div>`;
+    $('#li').onclick=async()=>{const {error}=await db.auth.signInWithPassword({email:$('#e').value,password:$('#w').value});error?$('#m').innerHTML='<div class="msg err">ایمیل یا رمز اشتباه است.</div>':admin()};
+    return;
+  }
+  const {data}=await db.from('slots').select('id,day,time,booked,bookings(id,name,phone,service,note)').gte('day',today()).order('day').order('time');
+  const g=group(data||[]);
+  app.innerHTML=`
+  <div class="card"><h2>افزودن نوبت</h2>
+    <label>تاریخ</label><input type="date" id="d">
+    <label>ساعت‌ها (با فاصله، ویرگول یا خط جدید جدا کنید)</label><textarea id="h" rows="2" placeholder="10:00 10:30 11:00"></textarea>
+    <button class="btn" id="add">افزودن</button><div id="m"></div></div>
+  ${Object.keys(g).map(d=>`<div class="card"><h2>${fa(d)}</h2>${g[d].map(s=>{const b=s.bookings&&s.bookings[0];return `<div class="slot"><div><b>${esc(s.time)}</b> ${b?`<span class="tag b">رزرو</span><br>${esc(b.name)} — <a href="tel:${esc(b.phone)}">${esc(b.phone)}</a><br><span class="muted">${esc(b.service)}${b.note?' — '+esc(b.note):''}</span>`:'<span class="tag">خالی</span>'}</div><button class="chip del" data-x="${s.id}" data-b="${b?1:0}">${b?'لغو نوبت':'حذف'}</button></div>`}).join('')}</div>`).join('')||'<div class="card muted">نوبتی ثبت نشده است.</div>'}
+  <button class="chip" id="out">خروج</button>`;
+  $('#out').onclick=async()=>{await db.auth.signOut();admin()};
+  $('#add').onclick=async()=>{
+    const d=$('#d').value,hs=[...new Set(digits($('#h').value).split(/[\s,،]+/).filter(Boolean))];
+    if(!d||!hs.length)return $('#m').innerHTML='<div class="msg err">تاریخ و ساعت را وارد کنید.</div>';
+    const {error}=await db.from('slots').upsert(hs.map(time=>({day:d,time})),{onConflict:'day,time',ignoreDuplicates:true});
+    error?$('#m').innerHTML='<div class="msg err">خطا در ثبت</div>':admin();
+  };
+  app.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{
+    if(b.dataset.b==='1'){if(!confirm('نوبت لغو شود و ساعت دوباره خالی شود؟'))return;
+      await db.from('bookings').delete().eq('slot_id',b.dataset.x);await db.from('slots').update({booked:false}).eq('id',b.dataset.x)}
+    else await db.from('slots').delete().eq('id',b.dataset.x);
+    admin();
+  });
+}
+route();
+</script>
+</body>
+</html>
